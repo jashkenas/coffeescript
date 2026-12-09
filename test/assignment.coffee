@@ -720,3 +720,24 @@ test "#4884: destructured array splat", ->
   eq two, 2
   eq three, 3
   eq x[2], 3
+
+test "array destructuring into properties of function call results", ->
+  obj = {}
+  calls = 0
+  getObj = -> calls++; obj
+
+  [getObj().a, b] = [1, 2]
+  eq obj.a, 1
+  eq b, 2
+  eq calls, 1
+
+  [c, getObj()['d']] = [3, 4]
+  eq c, 3
+  eq obj.d, 4
+  eq calls, 2
+
+  [getObj().e, getObj().f, g...] = [5, 6, 7, 8]
+  eq obj.e, 5
+  eq obj.f, 6
+  arrayEq g, [7, 8]
+  eq calls, 4

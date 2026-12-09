@@ -3678,9 +3678,10 @@ exports.Assign = class Assign extends Base
     hasObjAssigns = (objs) ->
       (i for obj, i in objs when obj instanceof Assign and obj.context is 'object')
 
-    # Check if `objects` array contains any unassignable object.
+    # Check if `objects` array contains any unassignable object, or a
+    # non-atomic target like `fn().a` that `Arr::isAssignable` rejects.
     objIsUnassignable = (objs) ->
-      return yes for obj in objs when not obj.isAssignable()
+      return yes for obj in objs when not obj.isAssignable() or (obj.isAtomic and not obj.isAtomic())
       no
 
     # `objects` are complex when there is object assign ({a:1}),
