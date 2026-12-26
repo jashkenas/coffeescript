@@ -593,6 +593,8 @@ exports.Rewriter = class Rewriter
         (token.generated and token[0] is '}')
       isIndent = token[0] is 'INDENT'
       prevToken = token.prevToken ? tokens[i - 1]
+      # A leading `then` generates an `INDENT` with its own location.
+      return 1 unless prevToken
       prevLocationData = prevToken[2]
       # addLocationDataToGeneratedTokens() set the outdent’s location data
       # to the preceding token’s, but in order to detect comments inside an
