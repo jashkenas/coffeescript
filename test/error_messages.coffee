@@ -296,6 +296,13 @@ test "#3325: implicit indentation errors", ->
                  ^^^^
   '''
 
+test "#5432: standalone then", ->
+  assertErrorFormat 'then', '''
+    [stdin]:1:1: error: unexpected then
+    then
+    ^^^^
+  '''
+
 test "explicit indentation errors", ->
   assertErrorFormat '''
     a = b
