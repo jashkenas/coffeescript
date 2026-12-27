@@ -5102,10 +5102,12 @@ exports.Existence = class Existence extends Base
 
   compileNode: (o) ->
     @expression.front = @front
-    code = @expression.compile o, LEVEL_OP
-    if @expression.unwrap() instanceof IdentifierLiteral and not o.scope.check code
+    expression = @expression.compileToFragments o, LEVEL_OP
+    if @expression.unwrap() instanceof IdentifierLiteral and not o.scope.check fragmentsToText expression
       [cmp, cnj] = if @negated then ['===', '||'] else ['!==', '&&']
-      code = "typeof #{code} #{cmp} \"undefined\"" + if @comparisonTarget isnt 'undefined' then " #{cnj} #{code} #{cmp} #{@comparisonTarget}" else ''
+      fragments = [@makeCode('typeof '), expression..., @makeCode(" #{cmp} \"undefined\"")]
+      if @comparisonTarget isnt 'undefined'
+        fragments.push @makeCode(" #{cnj} "), expression..., @makeCode(" #{cmp} #{@comparisonTarget}")
     else
       # We explicity want to use loose equality (`==`) when comparing against `null`,
       # so that an existence check roughly corresponds to a check for truthiness.
@@ -5117,8 +5119,8 @@ exports.Existence = class Existence extends Base
         if @negated then '==' else '!='
       else # `undefined`
         if @negated then '===' else '!=='
-      code = "#{code} #{cmp} #{@comparisonTarget}"
-    [@makeCode(if o.level <= LEVEL_COND then code else "(#{code})")]
+      fragments = [expression..., @makeCode(" #{cmp} #{@comparisonTarget}")]
+    if o.level <= LEVEL_COND then fragments else @wrapInParentheses fragments
 
   astType: -> 'UnaryExpression'
 

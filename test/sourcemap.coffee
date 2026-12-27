@@ -55,6 +55,23 @@ test "SourceMap tests", ->
   # Look up a point further along on the same line - should get back the same source position.
   arrayEq map.sourceLocation([2,10]), [1,9]
 
+test "#5424: source maps for variables in soaked access", ->
+  check = (source, names...) ->
+    {js, sourceMap} = CoffeeScript.compile source, bare: yes, sourceMap: yes
+    for name in names
+      found = no
+      for line, lineNumber in js.split '\n'
+        column = -1
+        while (column = line.indexOf name, column + 1) isnt -1
+          found = yes
+          arrayEq sourceMap.sourceLocation([lineNumber, column]), [0, source.indexOf name]
+      ok found
+
+  check 'result = user?.name', 'user'
+  check 'result = user.profile?.name', 'user'
+  check 'result = user?.profile?.name', 'user'
+  check 'result = get(user)?.name', 'get', 'user'
+
 test "#3075: v3 source map fields", ->
   { js, v3SourceMap, sourceMap } = CoffeeScript.compile 'console.log Date.now()',
     filename: 'tempus_fugit.coffee'
