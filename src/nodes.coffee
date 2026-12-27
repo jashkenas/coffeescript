@@ -4220,12 +4220,14 @@ exports.Code = class Code extends Base
 
     context.traverseChildren yes, (child) =>
       if child instanceof SuperCall
-        # `super` in a constructor (the only `super` without an accessor)
-        # cannot be given an argument with a reference to `this`, as that would
-        # be referencing `this` before calling `super`.
+        # Evaluating the arguments to `super` must not access `this`. Passing a
+        # function, even a bound one, doesn't run it. An immediately invoked
+        # function is a call, not a function value, so we still check it.
         unless child.variable.accessor
           childArgs = child.args.filter (arg) ->
-            arg not instanceof Class and (arg not instanceof Code or arg.bound)
+            # Unwrap parentheses but not a splat, which passes the elements of its operand.
+            return yes if arg instanceof Splat
+            arg not instanceof Class and arg.unwrapAll() not instanceof Code
           Block.wrap(childArgs).traverseChildren yes, (node) =>
             node.error "Can't call super with @params in derived class constructors" if node.this
         seenSuper = yes

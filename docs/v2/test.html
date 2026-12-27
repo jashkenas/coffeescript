@@ -17723,6 +17723,21 @@ test "#4868: Incorrect ‘Can’t call super with @params’ error", ->
   d = new (new D).c
   eq 3, d.a
 
+test "#5111: bound functions passed to super can use `this` after construction", ->
+  class Base
+    constructor: (@setA, @setB) ->
+
+  class Derived extends Base
+    constructor: ->
+      super((@a) =>, ((b) => @b = b))
+
+  instance = new Derived
+  {setA, setB} = instance
+  setA 1
+  setB 2
+  eq 1, instance.a
+  eq 2, instance.b
+
 test "#4609: Support new.target", ->
   class A
     constructor: ->
