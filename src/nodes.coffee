@@ -746,7 +746,15 @@ exports.Block = class Block extends Base
               else
                 commentFragment.code
           ).join("\n#{fragmentIndent}").replace /^(\s*)$/gm, ''
+        # Newlines in template literals and JSX text are part of the value.
+        # Skip that text and any interpolations we encounter from outside.
+        interpolationDepth = 0
         for pastFragment, pastFragmentIndex in fragments[0...(fragmentIndex + 1)] by -1
+          continue if pastFragment.isStringContent
+          interpolationDepth++ if pastFragment.endsInterpolation
+          if interpolationDepth
+            interpolationDepth-- if pastFragment.startsInterpolation
+            continue
           newLineIndex = pastFragment.code.lastIndexOf '\n'
           if newLineIndex is -1
             # Keep searching previous fragments until we can’t go back any
@@ -756,7 +764,7 @@ exports.Block = class Block extends Base
             if pastFragmentIndex is 0
               pastFragment.code = '\n' + pastFragment.code
               newLineIndex = 0
-            else if pastFragment.isStringWithInterpolations and pastFragment.code is '{'
+            else if pastFragment.startsInterpolation
               code = code[1..] + '\n' # Move newline to end.
               newLineIndex = 1
             else
@@ -809,7 +817,13 @@ exports.Block = class Block extends Base
               else
                 commentFragment.code
           ).join("\n#{fragmentIndent}").replace /^(\s*)$/gm, ''
+        interpolationDepth = 0
         for upcomingFragment, upcomingFragmentIndex in fragments[fragmentIndex...]
+          continue if upcomingFragment.isStringContent
+          interpolationDepth++ if upcomingFragment.startsInterpolation
+          if interpolationDepth
+            interpolationDepth-- if upcomingFragment.endsInterpolation
+            continue
           newLineIndex = upcomingFragment.code.indexOf '\n'
           if newLineIndex is -1
             # Keep searching upcoming fragments until we can’t go any
@@ -819,7 +833,7 @@ exports.Block = class Block extends Base
             if upcomingFragmentIndex is fragments.length - 1
               upcomingFragment.code = upcomingFragment.code + '\n'
               newLineIndex = upcomingFragment.code.length
-            else if upcomingFragment.isStringWithInterpolations and upcomingFragment.code is '}'
+            else if upcomingFragment.endsInterpolation
               code = "#{code}\n"
               newLineIndex = 0
             else
@@ -1057,7 +1071,10 @@ exports.StringLiteral = class StringLiteral extends Literal
 
   compileNode: (o) ->
     return StringWithInterpolations.fromStringLiteral(@).compileNode o if @shouldGenerateTemplateLiteral()
-    return [@makeCode @unquotedValueForJSX] if @jsx
+    if @jsx
+      fragment = @makeCode @unquotedValueForJSX
+      fragment.isStringContent = yes
+      return [fragment]
     super o
 
   # `StringLiteral`s can represent either entire literal strings
@@ -5250,7 +5267,9 @@ exports.StringWithInterpolations = class StringWithInterpolations extends Base
     for element in elements
       if element instanceof StringLiteral
         unquotedElementValue = if @jsx then element.unquotedValueForJSX else element.unquotedValueForTemplateLiteral
-        fragments.push @makeCode unquotedElementValue
+        fragment = @makeCode unquotedElementValue
+        fragment.isStringContent = yes
+        fragments.push fragment
       else
         fragments.push @makeCode '$' unless @jsx
         code = element.compileToFragments(o, LEVEL_PAREN)
@@ -5263,8 +5282,8 @@ exports.StringWithInterpolations = class StringWithInterpolations extends Base
           # the enclosed comments are `/* */` comments. Don’t trust
           # `fragment.type`, which can report minified variable names when
           # this compiler is minified.
-          code[0].isStringWithInterpolations = yes
-          code[code.length - 1].isStringWithInterpolations = yes
+          code[0].startsInterpolation = yes
+          code[code.length - 1].endsInterpolation = yes
         fragments.push code...
     fragments.push @makeCode '`' unless @jsx
     fragments
