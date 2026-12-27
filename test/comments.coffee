@@ -749,6 +749,44 @@ test "Line comment in an interpolated string", ->
   `a${// Comment
   1}b`;'''
 
+test "#5325: a comment on an array element stays outside a preceding heredoc", ->
+  eqJS '''
+  query """
+    SELECT *
+    FROM users
+  """, [
+    # parameters
+    id
+  ]
+  ''', '''
+  // parameters
+  query(`SELECT *
+  FROM users`, [id]);'''
+
+test "#5325: trailing comments skip nested interpolations in the next argument", ->
+  eqJS '''
+  f [
+    x # comment
+  ], """
+    a #{"#{b}"}
+    c
+  """
+  ''', '''
+  f([x], `a ${`${b}`}
+  c`); // comment'''
+
+test "#5342: a trailing comment stays outside JSX text", ->
+  eqJS '''
+  f [
+    x # comment
+  ], <div>
+    text
+  </div>
+  ''', '''
+  f([x], <div>
+    text
+  </div>); // comment'''
+
 test "Line comments before `throw`", ->
   eqJS '''
   if indented
